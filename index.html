@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>銀河旋臂與暗物質 Galaxy Spiral</title>
+<meta name="description" content="粒子銀河：密度波旋臂、差動旋轉、圖案速度與含暗物質暈的平坦旋轉曲線。">
+<style>
+:root{--bg:#060714;--panel:#11122e;--panel2:#0a0b22;--ink:#eef0ff;--mut:#a3a8d8;--acc:#b48cff;--acc2:#5ec8ff;--warm:#ffd166;--line:#2a2c5e;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1000px 520px at 15% -10%,#2a1d5e 0,transparent 60%),var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.55}
+.wrap{max-width:1120px;margin:0 auto;padding:18px 14px 40px}
+header h1{margin:.2em 0 .1em;font-size:clamp(1.6rem,5vw,2.5rem)}
+header h1 .en{color:var(--acc);font-size:.55em;display:block;letter-spacing:.18em;text-transform:uppercase}
+.sub{color:var(--mut);max-width:48em;margin:.3em 0 1em}
+.grid{display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:900px){.grid{grid-template-columns:1.5fr 1fr}.grid .wide{grid-column:1/-1}}
+.card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.card h2{margin:.1em 0 .6em;font-size:1.05rem;color:var(--acc2)}
+canvas{display:block;width:100%;height:auto;background:#04040e;border:1px solid var(--line);border-radius:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button{background:#1d1e4d;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;font-size:.95rem}
+button:hover,button.on{background:var(--acc);color:#1c0b38;border-color:var(--acc);font-weight:700}
+label.ctl{display:block;margin:14px 0 4px;color:var(--mut);font-size:.92rem}
+label.ctl b{color:var(--ink);float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+.check{display:flex;gap:8px;align-items:center;margin:10px 0;color:var(--mut)}
+.check input{width:20px;height:20px;accent-color:var(--acc2)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
+.stat{background:#0a0b26;border:1px solid var(--line);border-radius:12px;padding:10px}
+.stat .k{color:var(--mut);font-size:.8rem}.stat .v{font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums}
+.stat .u{color:var(--mut);font-size:.8rem}
+.note{color:var(--mut);font-size:.9rem}
+.warn{border-left:4px solid var(--acc);padding:6px 10px;background:#170f2e;border-radius:0 8px 8px 0}
+details{margin-top:8px}summary{cursor:pointer;color:var(--acc2);font-weight:700;padding:6px 0}
+footer{color:var(--mut);font-size:.85rem;margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
+.legend span{margin-right:14px}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1><span class="en">Galaxy Spiral &amp; Dark Matter</span>銀河旋臂與暗物質</h1>
+<p class="sub">旋臂不是一串固定的恆星，而是一道移動的「塞車波」：恆星以差動旋轉進出旋臂，圖案本身以圖案速度轉動。把暗物質暈關掉，外圍恆星的軌道速度應依克卜勒定律下降——但真實星系的旋轉曲線是平的。</p>
+</header>
+
+<div class="grid">
+<section class="card">
+<h2>🌌 粒子銀河（俯視示意圖）</h2>
+<canvas id="galaxy" width="820" height="820" aria-label="粒子銀河俯視圖"></canvas>
+<div class="row">
+<button id="playBtn" class="on" type="button">⏸ 暫停</button>
+<button id="modeWave" class="on" type="button">密度波（圖案速度）</button>
+<button id="modeMaterial" type="button">材料旋臂（會纏繞）</button>
+<span class="note" id="timeNote">模擬時間 0.00 Gyr</span>
+</div>
+<p class="note legend">
+<span><i class="dot" style="background:#8fd0ff"></i>旋臂年輕藍星</span>
+<span><i class="dot" style="background:#ffe3a3"></i>盤面老星</span>
+<span><i class="dot" style="background:#ffb37a"></i>中央核球</span>
+<span>虛線圈：共轉半徑（物質速度 = 圖案速度處）</span>
+</p>
+<div class="stats" id="stats"></div>
+</section>
+
+<section class="card">
+<h2>🎛️ 銀河參數</h2>
+<div class="row" id="presets" aria-label="範例預設"></div>
+
+<label class="ctl" for="arms">旋臂數 <b id="armsVal"></b></label>
+<input id="arms" type="range" min="2" max="6" step="1" value="2">
+<label class="ctl" for="pitch">螺距角 pitch angle <b id="pitchVal"></b></label>
+<input id="pitch" type="range" min="5" max="35" step="1" value="13">
+<label class="ctl" for="stars">恆星粒子數 <b id="starsVal"></b></label>
+<input id="stars" type="range" min="1000" max="12000" step="500" value="6000">
+<label class="ctl" for="pattern">圖案速度 Ωp <b id="patternVal"></b></label>
+<input id="pattern" type="range" min="5" max="45" step="1" value="22">
+
+<label class="check"><input id="dmOn" type="checkbox" checked> 暗物質暈（dark matter halo）</label>
+<label class="ctl" for="dm">暗物質量（相對值） <b id="dmVal"></b></label>
+<input id="dm" type="range" min="0" max="2" step="0.05" value="1">
+<label class="ctl" for="speed">時間流速 <b id="speedVal"></b></label>
+<input id="speed" type="range" min="0.2" max="3" step="0.2" value="1">
+
+<p class="note warn">「材料旋臂」模式讓粒子黏在臂上跟著差動旋轉——內圈跑得快，旋臂很快纏成一團，這就是纏繞問題（winding problem）。切回密度波模式：圖案以固定 Ωp 轉動，恆星穿臂而過（粒子跨臂重置為示意手法）。</p>
+
+<details open>
+<summary>🔭 原理說明</summary>
+<p><b>差動旋轉：</b>內圈恆星角速度大、外圈小。太陽在距銀心約 8 kpc 處，以約 220 km/s 繞行，一圈約 2.3 億年。</p>
+<p><b>密度波：</b>旋臂是氣體被壓縮、恆星誕生的區域，圖案以 Ωp 轉動；恆星在共轉半徑內側跑得比圖案快、外側比圖案慢，因此會進出旋臂。藍色大質量恆星壽命短、來不及離開誕生地，所以旋臂特別藍亮。</p>
+<p><b>旋轉曲線：</b>若質量只集中在可見盤面，外圍應像行星一樣 v ∝ 1/√r 下降（克卜勒式）。觀測卻顯示 v 幾乎不隨 r 下降，暗示有延伸很遠的暗物質暈提供額外重力。本站以簡化的重子盤＋等溫暈模型示意，非任一真實星系的擬合。</p>
+<p><b>螺距角：</b>旋臂與圓周方向的夾角；角度越小纏得越緊。本站旋臂為對數螺旋 θ = θ₀ + ln(r/r₀)/tan(pitch)。</p>
+</details>
+</section>
+
+<section class="card wide">
+<h2>📈 旋轉曲線 v(r)：有／無暗物質</h2>
+<canvas id="curve" width="1100" height="400" aria-label="旋轉曲線圖"></canvas>
+<p class="note">紫線＝目前設定（含暗物質量滑桿，勾選框關閉時為 0）；灰虛線＝完全無暗物質、只有重子物質的克卜勒式下降；黃色標記＝太陽圈（8 kpc）。縱軸 km/s、橫軸距銀心 kpc。模型為教學示意，數值約略對應銀河系量級。</p>
+</section>
+</div>
+
+<footer>
+<p><b>近似與免責聲明：</b>本站為教學示意圖（schematic），非 N 體模擬。恆星粒子不互相施加重力；重子質量分布、等溫暗物質暈、對數螺旋臂與圖案速度皆為簡化模型；密度波模式中粒子跨臂時以週期重置維持臂的密度，為視覺示意。真實星系另有棒狀結構、旋臂暫態性、氣體動力學與合併歷史等複雜因素。內容不構成任何研究建議。</p>
+</footer>
+</div>
+
+<script>
+'use strict';
+/* ---------- core math (pure, testable) ---------- */
+var G_KPC=4.3009e-6;          // kpc (km/s)^2 / Msun
+var M_BARYON=6e10;            // Msun, schematic disk+bulge
+var R_DISK=3.0;               // kpc, baryonic scale
+var V_HALO=180, R_HALO=5.0;   // pseudo-isothermal halo params at dm=1
+var R_MAX=15;                 // kpc, particle disk extent
+function clamp(x,a,b){return Math.min(b,Math.max(a,x));}
+function mulberry32(seed){ var s=seed>>>0; return function(){ s=(s+0x6D2B79F5)>>>0; var t=s; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; }; }
+function gauss(rng){ return (rng()+rng()+rng()+rng()-2)*1.732; }
+
+/* circular speed components (km/s) at radius r kpc */
+function vBaryon(r){ if(r<=0) return 0; return Math.sqrt(G_KPC*M_BARYON/r*(1-Math.exp(-r/R_DISK))); }
+function vHalo(r,dm){ if(r<=0||!dm) return 0;
+  return V_HALO*dm*Math.sqrt(Math.max(0,1-(R_HALO/r)*Math.atan(r/R_HALO))); }
+function rotationVelocity(r,dm){ var a=vBaryon(r),b=vHalo(r,dm||0); return Math.sqrt(a*a+b*b); }
+/* angular speed rad/Gyr (1 km/s/kpc = 1.022 /Gyr) */
+function angularVelocity(r,dm){ return r>0? rotationVelocity(r,dm)/r*1.022 : 0; }
+function orbitalPeriodGyr(r,dm){ var w=angularVelocity(r,dm); return w>0? 2*Math.PI/w : Infinity; }
+/* radius where material angular speed (km/s/kpc) equals pattern speed */
+function corotationRadius(patternKmsKpc,dm){
+  var lo=0.2,hi=30;
+  function om(r){return rotationVelocity(r,dm)/r;}
+  if(om(hi)>patternKmsKpc) return hi;
+  for(var i=0;i<60;i++){ var mid=(lo+hi)/2; if(om(mid)>patternKmsKpc) lo=mid; else hi=mid; }
+  return (lo+hi)/2;
+}
+/* logarithmic spiral: theta of arm ridge at radius r */
+function spiralAngle(r,armIndex,armCount,pitchDeg,phase){
+  var pitch=pitchDeg*Math.PI/180;
+  return (phase||0)+armIndex*2*Math.PI/armCount+Math.log(Math.max(r,0.05)/1.0)/Math.tan(pitch);
+}
+function spiralPoint(r,armIndex,armCount,pitchDeg,phase){
+  var th=spiralAngle(r,armIndex,armCount,pitchDeg,phase);
+  return {x:r*Math.cos(th),y:r*Math.sin(th),theta:th};
+}
+
+/* particles: exponential disk, ~68% in arms, rest field/bulge */
+function generateParticles(count,opts,rng){
+  opts=opts||{}; var arms=opts.arms||2,pitch=opts.pitch||13;
+  var r=rng||mulberry32(4242), out=[], rd=3.5;
+  for(var i=0;i<count;i++){
+    var u=r();
+    var radius=-rd*Math.log(1-u*(1-Math.exp(-R_MAX/rd)));
+    radius=clamp(radius,0.15,R_MAX);
+    var roll=r(), kind, arm=-1, theta;
+    if(radius<1.6 && roll<0.55){ kind='bulge'; theta=r()*2*Math.PI; }
+    else if(roll<0.72){ kind='arm'; arm=Math.floor(r()*arms);
+      theta=spiralAngle(radius,arm,arms,pitch,0)+gauss(r)*0.16; }
+    else{ kind='field'; theta=r()*2*Math.PI; }
+    out.push({r:radius,theta0:theta,arm:arm,kind:kind,
+      size:kind==='bulge'?1.6:(0.7+r()*1.5), bright:0.35+r()*0.65,
+      delta:kind==='arm'? theta-spiralAngle(radius,arm,arms,pitch,0):0});
+  }
+  return out;
+}
+/* particle angle at sim time tGyr.
+   material: theta0 + omega(r) t  (arms wind up)
+   wave: arm particles drift relative to pattern, wrapped by arm spacing so
+         the density pattern persists (schematic); field/bulge rotate materially. */
+function particleTheta(p,tGyr,mode,opts){
+  opts=opts||{}; var dm=opts.dm==null?1:opts.dm;
+  var omega=angularVelocity(p.r,dm);
+  if(mode!=='wave'||p.kind!=='arm') return p.theta0+omega*tGyr;
+  var arms=opts.arms||2,pitch=opts.pitch||13;
+  var omegaP=(opts.pattern==null?22:opts.pattern)*1.022; // rad/Gyr
+  var spacing=2*Math.PI/arms;
+  var delta=p.delta+(omega-omegaP)*tGyr;
+  delta=((delta%spacing)+spacing*1.5)%spacing-spacing/2;
+  return spiralAngle(p.r,p.arm,arms,pitch,omegaP*tGyr)+delta;
+}
+function rotationCurve(dm,n,rMax){
+  n=n||60;rMax=rMax||25;var out=[];
+  for(var i=0;i<=n;i++){var r=0.2+(rMax-0.2)*i/n;out.push({r:r,v:rotationVelocity(r,dm)});}
+  return out;
+}
+
+var PRESETS={
+  '銀河系（約）':{arms:2,pitch:13,dm:1,pattern:22,note:'2 條主旋臂、螺距角約 13°（約略值）。'},
+  'M51 大設計':{arms:2,pitch:21,dm:1.1,pattern:20,note:'渦狀星系式清晰雙臂、螺距較開。'},
+  '絮狀星系':{arms:5,pitch:24,dm:0.9,pattern:26,note:'多條短而鬆散的旋臂片段（示意）。'},
+  '緊纏星系':{arms:2,pitch:7,dm:1,pattern:18,note:'小螺距角，旋臂纏得很緊。'},
+  '無暗物質':{arms:2,pitch:13,dm:0,pattern:22,note:'關掉暗物質暈，看旋轉曲線掉下去。'}
+};
+
+/* ---------- state & UI ---------- */
+var state={arms:2,pitch:13,stars:6000,dm:1,dmOn:true,pattern:22,speed:1,
+           mode:'wave',playing:true,tGyr:0,particles:[],presetNote:''};
+function $(id){return document.getElementById(id);}
+function fmt(x,d){return Number(x).toFixed(d==null?2:d);}
+function effDm(){return state.dmOn?state.dm:0;}
+var _ctxCache={};function ctxOf(id){if(id in _ctxCache)return _ctxCache[id];var c=$(id),x=null;if(c&&c.getContext){try{x=c.getContext('2d');}catch(e){x=null;}} _ctxCache[id]=x;return x;}
+function regen(){ state.particles=generateParticles(state.stars,{arms:state.arms,pitch:state.pitch},mulberry32(20261214)); }
+
+var COLORS={arm:'#8fd0ff',field:'#ffe3a3',bulge:'#ffb37a'};
+function drawGalaxy(){
+  var c=$('galaxy'),x=ctxOf('galaxy'); if(!x) return;
+  var W=c.width,H=c.height,cx=W/2,cy=H/2,scale=(W/2-14)/R_MAX;
+  x.fillStyle='#04040e';x.fillRect(0,0,W,H);
+  var rng=mulberry32(11);x.fillStyle='rgba(190,200,255,.5)';
+  for(var i=0;i<120;i++)x.fillRect(rng()*W,rng()*H,1.4,1.4);
+  // corotation circle
+  var rc=corotationRadius(state.pattern,effDm());
+  x.strokeStyle='rgba(255,209,102,.55)';x.setLineDash([6,7]);x.beginPath();
+  x.arc(cx,cy,Math.min(rc,R_MAX)*scale,0,7);x.stroke();x.setLineDash([]);
+  // solar circle marker dot at angle of pattern
+  // particles (additive-ish)
+  x.globalCompositeOperation='lighter';
+  var opts={dm:effDm(),arms:state.arms,pitch:state.pitch,pattern:state.pattern};
+  for(var j=0;j<state.particles.length;j++){
+    var p=state.particles[j];
+    var th=particleTheta(p,state.tGyr,state.mode,opts);
+    var px=cx+p.r*Math.cos(th)*scale, py=cy+p.r*Math.sin(th)*scale;
+    x.globalAlpha=p.bright*0.85; x.fillStyle=COLORS[p.kind];
+    x.beginPath();x.arc(px,py,p.size,0,7);x.fill();
+  }
+  x.globalAlpha=1;x.globalCompositeOperation='source-over';
+  var g=x.createRadialGradient(cx,cy,0,cx,cy,46);
+  g.addColorStop(0,'rgba(255,240,200,.95)');g.addColorStop(1,'rgba(255,180,90,0)');
+  x.fillStyle=g;x.beginPath();x.arc(cx,cy,46,0,7);x.fill();
+  x.fillStyle='#ffd166';x.font='15px system-ui';
+  x.fillText('共轉半徑 ≈ '+fmt(rc,1)+' kpc',cx+Math.min(rc,R_MAX)*scale*0.72,cy-Math.min(rc,R_MAX)*scale*0.72);
+  $('timeNote').textContent='模擬時間 '+fmt(state.tGyr,2)+' Gyr（十億年）';
+}
+
+function drawCurve(){
+  var c=$('curve'),x=ctxOf('curve'); if(!x) return;
+  var W=c.width,H=c.height,padL=64,padR=18,padT=20,padB=44;
+  x.clearRect(0,0,W,H);
+  var withDm=rotationCurve(effDm(),80,25), noDm=rotationCurve(0,80,25);
+  var vmax=280;
+  function X(r){return padL+r/25*(W-padL-padR);}
+  function Y(v){return padT+(vmax-v)/vmax*(H-padT-padB);}
+  x.strokeStyle='#2a2c5e';x.fillStyle='#a3a8d8';x.font='13px system-ui';
+  for(var v=0;v<=250;v+=50){x.beginPath();x.moveTo(padL,Y(v));x.lineTo(W-padR,Y(v));x.stroke();x.fillText(v+'',padL-34,Y(v)+4);}
+  for(var r=0;r<=25;r+=5){x.fillText(r+'',X(r)-4,H-20);}
+  x.fillText('距銀心 r（kpc）',W/2-50,H-2);
+  x.fillText('v（km/s）',8,16);
+  function line(pts,color,dash,width){
+    x.strokeStyle=color;x.lineWidth=width||2.5;x.setLineDash(dash||[]);x.beginPath();
+    pts.forEach(function(p,i){i?x.lineTo(X(p.r),Y(p.v)):x.moveTo(X(p.r),Y(p.v));});
+    x.stroke();x.setLineDash([]);x.lineWidth=1;
+  }
+  line(noDm,'#8a8fb8',[7,6],2);
+  line(withDm,'#b48cff',[],3);
+  // solar circle
+  var vs=rotationVelocity(8,effDm());
+  x.fillStyle='#ffd166';x.beginPath();x.arc(X(8),Y(vs),6,0,7);x.fill();
+  x.fillText('太陽圈 8 kpc，'+fmt(vs,0)+' km/s',X(8)+12,Y(vs)-10);
+  x.fillStyle='#b48cff';x.fillText('目前設定（暗物質 ×'+fmt(effDm(),2)+'）',padL+14,padT+16);
+  x.fillStyle='#8a8fb8';x.fillText('無暗物質（克卜勒式下降）',padL+14,padT+38);
+}
+
+function renderStats(){
+  var dm=effDm();
+  var items=[
+    ['v（8 kpc 太陽圈）',fmt(rotationVelocity(8,dm),0),'km/s'],
+    ['v（20 kpc 外圍）',fmt(rotationVelocity(20,dm),0),'km/s'],
+    ['v20／v8',fmt(rotationVelocity(20,dm)/rotationVelocity(8,dm),2),''],
+    ['無暗物質 v20／v8',fmt(rotationVelocity(20,0)/rotationVelocity(8,0),2),''],
+    ['太陽圈公轉週期',fmt(orbitalPeriodGyr(8,dm)*1000,0),'百萬年'],
+    ['共轉半徑',fmt(corotationRadius(state.pattern,dm),1),'kpc'],
+    ['內圈角速度（2 kpc）',fmt(angularVelocity(2,dm),1),'rad/Gyr'],
+    ['外圈角速度（12 kpc）',fmt(angularVelocity(12,dm),1),'rad/Gyr']
+  ];
+  $('stats').innerHTML=items.map(function(it){
+    return '<div class="stat"><div class="k">'+it[0]+'</div><div class="v">'+it[1]+' <span class="u">'+it[2]+'</span></div></div>';
+  }).join('');
+}
+function render(){
+  $('armsVal').textContent=state.arms+' 條';
+  $('pitchVal').textContent=state.pitch+'°';
+  $('starsVal').textContent=state.stars.toLocaleString()+' 顆';
+  $('patternVal').textContent=state.pattern+' km/s/kpc';
+  $('dmVal').textContent='×'+fmt(state.dm,2)+(state.dmOn?'':'（已關閉）');
+  $('speedVal').textContent='×'+fmt(state.speed,1);
+  drawGalaxy();drawCurve();renderStats();
+}
+function loadPreset(name){
+  var p=PRESETS[name]; if(!p) return false;
+  state.arms=p.arms;state.pitch=p.pitch;state.dm=p.dm;state.pattern=p.pattern;
+  state.dmOn=p.dm>0;state.presetNote=p.note;
+  $('arms').value=p.arms;$('pitch').value=p.pitch;$('dm').value=p.dm;
+  $('pattern').value=p.pattern;$('dmOn').checked=state.dmOn;
+  Array.prototype.forEach.call($('presets').children,function(b){b.classList.toggle('on',b.textContent===name);});
+  regen();render();return true;
+}
+function setMode(m){
+  state.mode=m;
+  $('modeWave').classList.toggle('on',m==='wave');
+  $('modeMaterial').classList.toggle('on',m==='material');
+  drawGalaxy();return state.mode;
+}
+function advance(dtGyr){ state.tGyr+=dtGyr; drawGalaxy(); return state.tGyr; }
+
+function init(){
+  var box=$('presets');
+  Object.keys(PRESETS).forEach(function(name){
+    var b=document.createElement('button');b.type='button';b.textContent=name;b.title=PRESETS[name].note;
+    b.addEventListener('click',function(){loadPreset(name);});
+    box.appendChild(b);
+  });
+  $('arms').addEventListener('input',function(e){state.arms=+e.target.value;regen();render();});
+  $('pitch').addEventListener('input',function(e){state.pitch=+e.target.value;regen();render();});
+  $('stars').addEventListener('input',function(e){state.stars=+e.target.value;regen();render();});
+  $('pattern').addEventListener('input',function(e){state.pattern=+e.target.value;render();});
+  $('dm').addEventListener('input',function(e){state.dm=+e.target.value;if(state.dm>0)state.dmOn=true;$('dmOn').checked=state.dmOn;render();});
+  $('dmOn').addEventListener('change',function(e){state.dmOn=e.target.checked;render();});
+  $('speed').addEventListener('input',function(e){state.speed=+e.target.value;render();});
+  $('modeWave').addEventListener('click',function(){setMode('wave');});
+  $('modeMaterial').addEventListener('click',function(){setMode('material');});
+  $('playBtn').addEventListener('click',function(){
+    state.playing=!state.playing;
+    this.textContent=state.playing?'⏸ 暫停':'▶ 播放';this.classList.toggle('on',state.playing);});
+  loadPreset('銀河系（約）');
+  var last=0;
+  function tick(ts){
+    if(state.playing&&ts-last>40){ last=ts; advance(0.004*state.speed); }
+    if(window.requestAnimationFrame) window.requestAnimationFrame(tick);
+  }
+  if(window.requestAnimationFrame) window.requestAnimationFrame(tick);
+}
+init(); // script is at end of body: DOM above is parsed
+
+window.__app={vBaryon:vBaryon,vHalo:vHalo,rotationVelocity:rotationVelocity,
+  angularVelocity:angularVelocity,orbitalPeriodGyr:orbitalPeriodGyr,
+  corotationRadius:corotationRadius,spiralAngle:spiralAngle,spiralPoint:spiralPoint,
+  generateParticles:generateParticles,particleTheta:particleTheta,rotationCurve:rotationCurve,
+  PRESETS:PRESETS,state:state,loadPreset:loadPreset,setMode:setMode,advance:advance,
+  effDm:effDm,render:render,mulberry32:mulberry32,R_MAX:R_MAX};
+</script>
+</body>
+</html>
